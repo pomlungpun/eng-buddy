@@ -438,7 +438,7 @@ function setsOf(l){const a=LV[l],o=[];for(let i=0;i<a.length;i+=SET)o.push(a.sli
 V.vocab=()=>{
  if(ctx.set)return studyHTML();
  const l=ctx.lv||'A1',sets=setsOf(l),due=dueList().length;
- return `<div class="sec" style="margin-top:0"><div><h1>คำศัพท์ ${VOCAB.length.toLocaleString()} คำ</h1><p class="muted">Oxford 3000 (A1–B2 ${(VOCAB.length-LV.C1.length).toLocaleString()} คำ) + คำระดับ C1 อีก ${LV.C1.length} คำ ในแต่ละระดับเรียงจากคำที่ใช้บ่อยที่สุด ชุดละ 20 คำ มีภาพ คำแปล เสียงอ่าน คำพ้องความหมาย และแบบฝึกหัด</p></div>
+ return `<div class="sec" style="margin-top:0"><div><h1>คำศัพท์ ${VOCAB.length.toLocaleString()} คำ</h1><p class="muted">คำศัพท์ Oxford 3000 ระดับ A1–B2 ในแต่ละระดับเรียงจากคำที่ใช้บ่อยที่สุด ชุดละ 20 คำ มีภาพ คำแปล เสียงอ่าน คำพ้องความหมาย และแบบฝึกหัด</p></div>
  <div class="row">${due?`<button class="btn peach" data-act="review">ทบทวน ${due} คำ</button>`:''}<button class="btn ghost" data-act="dict">ค้นหาคำ</button></div></div>
  <div class="seg" role="tablist">${Object.keys(LV).map(k=>`<button class="${k===l?'on':''}" data-act="lv" data-l="${k}">${k} · ${LV[k].length} คำ</button>`).join('')}</div>
  <div class="grid auto" style="margin-top:16px">${sets.map((s,i)=>{const n=s.filter(v=>S.srs[v[0]]).length,m=s.filter(v=>(S.srs[v[0]]||{}).b>=4).length;return `<button class="tile" data-act="set" data-i="${i}"><div class="row" style="justify-content:space-between;width:100%"><span class="t">ชุดที่ ${i+1}</span>${lvChip(l)}</div><div class="prev">${s.slice(0,4).map(v=>`<div>${picHTML(v,'xs')}<span>${esc(v[0])}</span></div>`).join('')}</div><span class="muted small">และอีก ${s.length-4} คำ</span><div class="bar" style="width:100%"><b style="width:${n/s.length*100}%"></b></div><span class="small muted">เรียนแล้ว ${n}/${s.length} · จำแน่น ${m}</span></button>`}).join('')}</div>`;
@@ -486,7 +486,7 @@ function cardHTML(){
 /* quiz engine */
 function makeQs(words,mode){
  return shuffle(words).map(v=>{
-  const pool=LV[v[1]].filter(x=>x[0]!==v[0]);const others=pick(pool,3);
+  const pool=(LV[v[1]]||VOCAB).filter(x=>x[0]!==v[0]);const others=pick(pool,3);
   const m=mode==='mix'?pick(['pic','listen','th'],1)[0]:mode;
   if(m==='spell'||m==='en2th')return {v,m};
   if(m==='syn'){const s=synGet(v[0])||[];if(!s.length)return null;const bad=new Set([v[0],...s.map(x=>x.w)]);const others=shuffle(words.flatMap(x=>(synGet(x[0])||[]).map(y=>y.w)).concat(LV[v[1]].map(x=>x[0]))).filter(x=>!bad.has(x));const dist=[...new Set(others)].slice(0,3);const right=s[0].w;const opts=shuffle([right,...dist]).map(x=>[x]);return {v,m,opts,ans:opts.findIndex(o=>o[0]===right),syn:s}}
@@ -766,7 +766,7 @@ function coreNext(){
  if(T.sec>=plan.length)return coreFinish();
  const sec=plan[T.sec][0];T.cur={sec};
  if(sec==='grammar'){const pool=(T.gpool||GBANK).map((g,i)=>[g,i]).filter(([g,i])=>!T.usedG.has(i));const lv=pool.filter(([g])=>g[0]===T.L);const [g,i]=(lv.length?pick(lv,1):pool.sort((a,b)=>Math.abs(a[0][0]-T.L)-Math.abs(b[0][0]-T.L)))[0];T.usedG.add(i);T.cur.q={lvl:g[0],text:g[1],opts:g[2],ans:g[3]}}
- if(sec==='vocab'){const ln=LVN[T.L];const v=pick(LV[ln].filter(x=>!T.usedV.has(x[0])&&x[2].length<40),1)[0];T.usedV.add(v[0]);const others=pick(LV[ln].filter(x=>x[0]!==v[0]&&x[2]!==v[2]),3);const o=shuffle([v,...others]);T.cur.q={lvl:T.L,text:`คำว่า “${v[0]}” แปลว่าอะไร`,opts:o.map(x=>x[2]),ans:o.indexOf(v)}}
+ if(sec==='vocab'){const ln=LV[LVN[T.L]]?LVN[T.L]:'B2';const v=pick(LV[ln].filter(x=>!T.usedV.has(x[0])&&x[2].length<40),1)[0];T.usedV.add(v[0]);const others=pick(LV[ln].filter(x=>x[0]!==v[0]&&x[2]!==v[2]),3);const o=shuffle([v,...others]);T.cur.q={lvl:T.L,text:`คำว่า “${v[0]}” แปลว่าอะไร`,opts:o.map(x=>x[2]),ans:o.indexOf(v)}}
  if(sec==='reading'||sec==='listening'){const [p]=nearest(sec==='reading'?T.rp:T.lp,T.L,new Set());T.cur={sec,p,ans:{}};T.plays=0}
 }
 const coreTotal=26;
@@ -1035,7 +1035,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- boot ---------- */
 view.innerHTML='<p class="muted"><span class="spin"></span> กำลังโหลดคำศัพท์…</p>';setNav('home');
-(window.VOCAB_DATA?Promise.resolve(window.VOCAB_DATA):fetch('vocab.json').then(r=>r.json())).then(a=>{VOCAB=a;a.forEach(v=>{BYW.set(v[0],v);LV[v[1]].push(v)});view.innerHTML='<p class="muted"><span class="spin"></span> กำลังเข้าสู่ระบบ…</p>';return initAuth().then(render)}).catch(()=>{view.innerHTML='<div class="notice">โหลดคลังคำศัพท์ไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'});
+(window.VOCAB_DATA?Promise.resolve(window.VOCAB_DATA):fetch('vocab.json').then(r=>r.json())).then(a=>{VOCAB=a;a.forEach(v=>{BYW.set(v[0],v);LV[v[1]].push(v)});if(!LV.C1.length)delete LV.C1;view.innerHTML='<p class="muted"><span class="spin"></span> กำลังเข้าสู่ระบบ…</p>';return initAuth().then(render)}).catch(()=>{view.innerHTML='<div class="notice">โหลดคลังคำศัพท์ไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง</div>'});
 const cl=window.claude;
 if(cl&&cl.use){
  cl.use('sample').then(s=>{AI=s;if(VOCAB.length&&PID&&!ctx.test)render()}).catch(()=>{});
