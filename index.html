@@ -157,7 +157,10 @@ textarea{min-height:180px;resize:vertical;line-height:1.6}
 .ai{background:var(--lavbg);border:2px solid color-mix(in srgb,var(--lav) 35%,var(--line));border-radius:24px;padding:18px}
 .ai h3{color:var(--lav)}
 .fix{border-left:4px solid var(--berry);padding:6px 12px;margin:10px 0;background:var(--card);border-radius:0 14px 14px 0}
-.fix del{color:var(--berry)}.fix ins{color:var(--mint);text-decoration:none;font-weight:800}
+.fix del{color:var(--berry)}
+mark.er{background:color-mix(in srgb,var(--c) 22%,transparent);color:inherit;border-bottom:3px solid var(--c);border-radius:4px;padding:0 2px;cursor:pointer}
+mark.er sup{font:700 10px Nunito;color:var(--c);margin-left:1px}
+.fix.flash{animation:fl 1.2s}@keyframes fl{30%{background:var(--peachbg)}}.fix ins{color:var(--mint);text-decoration:none;font-weight:800}
 .score{font:700 54px/1 Fredoka;color:var(--lav)}
 .mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--berry);color:#fff;font:700 15px Fredoka;box-shadow:0 4px 0 color-mix(in srgb,var(--berry) 60%,#000)}
 .mic.live{animation:pulse 1.2s infinite}
@@ -232,7 +235,7 @@ main{padding-top:6px}
 <script src="data2.js"></script>
 <script>
 {
-const NAV=[["home","H","หน้าแรก"],["vocab","V","คำศัพท์"],["grammar","G","12 Tenses"],["phrases","P","ประโยคใช้บ่อย"],["reading","R","Reading"],["writing","W","Writing"],["speaking","S","Speaking"],["listening","L","Listening"],["test","T","สอบวัดระดับ"],["settings","AI","ตั้งค่า AI"]];
+const NAV=[["home","H","หน้าแรก"],["vocab","V","คำศัพท์"],["grammar","G","12 Tenses"],["phrases","P","ประโยคใช้บ่อย"],["reading","R","Reading"],["writing","W","Writing"],["story","St","แต่งเรื่อง"],["speaking","S","Speaking"],["listening","L","Listening"],["test","T","สอบวัดระดับ"],["settings","AI","ตั้งค่า AI"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -617,6 +620,59 @@ V.writing=()=>{
   <div class="ai" id="wout"><h3>ผลการตรวจ</h3><p class="small muted">เขียนเสร็จแล้วกด “ให้ AI ตรวจ” ผลจะแสดงตรงนี้</p>${aiNote()}</div>
  </div>`;
 };
+/* story writing */
+const STARTERS=[
+ ["A2","เปิดเรื่อง","When I opened the door, I couldn't believe my eyes..."],
+ ["A2","เปิดเรื่อง","It was raining all day, so my friends and I decided to..."],
+ ["A2","หัวข้อ","My best day at school"],
+ ["B1","เปิดเรื่อง","The phone rang at midnight. Nobody ever called me that late..."],
+ ["B1","หัวข้อ","A trip that went completely wrong"],
+ ["B1","หัวข้อ","The day I met someone famous"],
+ ["B1","เปิดเรื่อง","I found an old map hidden inside a library book..."],
+ ["B2","หัวข้อ","A difficult decision that changed my life"],
+ ["B2","เปิดเรื่อง","Everyone in the village said the house was empty, but every night a light appeared in the window..."],
+ ["B2","หัวข้อ","The last person on Earth hears a knock on the door"]];
+const ETYPE={grammar:['ไวยากรณ์','var(--berry)'],spelling:['สะกด','var(--peach)'],vocabulary:['คำศัพท์','var(--lav)'],punctuation:['เครื่องหมาย','var(--sky)'],style:['สำนวน/ความลื่นไหล','var(--mint)'],tense:['Tense','var(--berry)'],word_order:['ลำดับคำ','var(--lav)']};
+function storyTask(){return ctx.st||store.get(pk('stTask'),null)||{level:'B1',kind:'เปิดเรื่อง',text:STARTERS[3][2]}}
+V.story=()=>{
+ if(ctx.sth)return storyHistHTML();
+ const T=storyTask(),d=store.get(pk('stdraft'),'');ctx.st=T;
+ return `<div class="sec" style="margin-top:0"><div><h1>ฝึกแต่งเรื่อง</h1><p class="muted">เลือกโจทย์ แต่งเรื่องภาษาอังกฤษ แล้วให้ AI ชี้ทีละจุดว่าผิดตรงไหน ควรแก้เป็นอะไร และเพราะอะไร กดแก้ตามคำแนะนำได้ทันที แล้วตรวจซ้ำจนเรื่องสมบูรณ์</p></div><button class="btn ghost" data-act="sthist">เรื่องที่เคยเขียน (${(S.stories||[]).length})</button></div>
+ <div class="card"><div class="row" style="justify-content:space-between"><div><span class="chip lv${esc(T.level)}">${esc(T.level)}</span> <span class="chip">${esc(T.kind)}</span>${T.words?` <span class="chip" style="background:var(--lavbg);color:var(--lav)">ต้องใช้คำ: ${T.words.map(esc).join(', ')}</span>`:''}</div>
+  <div class="row"><select id="stlv" style="width:auto">${['A2','B1','B2'].map(l=>`<option ${l===T.level?'selected':''}>${l}</option>`).join('')}</select><button class="btn ghost" data-act="stpick">สุ่มโจทย์</button><button class="btn ghost" data-act="stwords">ใช้คำที่ฉันเรียน</button><button class="btn lav" data-act="stai">✨ โจทย์ใหม่จาก AI</button></div></div>
+  <p style="font:600 20px/1.5 Fredoka,Mali;margin:12px 0 0">${esc(T.text)}</p>${T.hint?`<p class="small muted" style="margin:6px 0 0">${esc(T.hint)}</p>`:''}</div>
+ <div class="grid" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);margin-top:14px" id="wgrid">
+  <div class="card"><label class="small muted" for="sttext">เรื่องของคุณ (แนะนำ ${T.level==='A2'?'60–120':T.level==='B1'?'100–180':'150–250'} คำ)</label>
+   <textarea id="sttext" style="min-height:280px" placeholder="Once upon a time...">${esc(d)}</textarea>
+   <div class="row" style="justify-content:space-between;margin-top:10px"><span class="small muted" id="stcount">0 คำ</span><div class="row"><button class="btn ghost" data-act="stclear">ล้าง</button><button class="btn lav" data-act="stcheck">ให้ AI ตรวจ</button></div></div></div>
+  <div class="ai" id="stout"><h3>คำแนะนำจาก AI</h3><p class="small muted">เขียนเสร็จแล้วกด “ให้ AI ตรวจ” จุดที่ผิดจะถูกไฮไลต์พร้อมเลข แล้วอธิบายเป็นภาษาไทยทีละข้อ</p>${aiNote()}</div>
+ </div>`;
+};
+function markStory(txt,errs){
+ let out='',pos=0;const used=[];
+ errs.forEach((e,i)=>{const o=String(e.original||'');if(!o)return;const k=txt.indexOf(o,pos);const k2=k>=0?k:txt.indexOf(o);if(k2<0||used.some(([a,b])=>k2<b&&k2+o.length>a))return;used.push([k2,k2+o.length,i])});
+ used.sort((a,b)=>a[0]-b[0]).forEach(([a,b,i])=>{out+=esc(txt.slice(pos,a))+`<mark class="er" style="--c:${(ETYPE[errs[i].type]||ETYPE.grammar)[1]}" data-act="stjump" data-i="${i}">${esc(txt.slice(a,b))}<sup>${i+1}</sup></mark>`;pos=b});
+ return out+esc(txt.slice(pos));
+}
+function storyResult(r,txt){
+ const errs=r.errors||[];
+ return `<div class="row" style="justify-content:space-between"><h3>คำแนะนำจาก AI</h3><span class="chip" style="background:var(--card)">ระดับ ${esc(r.cefr||'-')} · ${esc(r.score??'-')}/100</span></div>
+ <p class="small" style="margin:6px 0">${esc(r.summary_th||'')}</p>
+ ${(r.strengths_th||[]).length?`<p class="small"><b>จุดเด่น:</b> ${r.strengths_th.map(esc).join(' · ')}</p>`:''}
+ <div style="background:var(--card);border-radius:14px;padding:12px;line-height:1.9;white-space:pre-wrap;margin:10px 0">${markStory(txt,errs)}</div>
+ ${errs.length?`<div class="row" style="justify-content:space-between"><b>จุดที่ต้องแก้ ${errs.length} จุด</b><button class="btn" data-act="stfixall" style="min-height:38px;padding:4px 12px">แก้ทั้งหมดในเรื่อง</button></div>
+ ${errs.map((e,i)=>{const t=ETYPE[e.type]||ETYPE.grammar;return `<div class="fix" id="sterr${i}" style="border-left-color:${t[1]}"><div class="row" style="justify-content:space-between;gap:6px"><span><b>${i+1}.</b> <span class="chip" style="background:var(--line)">${t[0]}</span></span><button class="btn ghost" data-act="stfix" data-i="${i}" style="min-height:32px;padding:2px 10px;font-size:13px">แก้ตามนี้</button></div><div style="margin-top:4px"><del>${esc(e.original)}</del> → <ins>${esc(e.corrected)}</ins></div><div class="small muted" style="margin-top:2px">${esc(e.explain_th||'')}</div></div>`}).join('')}`:'<div class="notice" style="background:var(--mintbg)">ไม่พบจุดผิดเลย เยี่ยมมาก!</div>'}
+ ${r.improved?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800">ดูฉบับปรับปรุงทั้งเรื่อง</summary><div class="row" style="justify-content:flex-end">${spk(r.improved)}</div><p style="background:var(--card);border-radius:14px;padding:12px;white-space:pre-wrap">${esc(r.improved)}</p></details>`:''}
+ ${(r.vocab_tips||[]).length?`<p class="small" style="margin-top:10px"><b>คำน่าใช้เพิ่ม:</b> ${r.vocab_tips.map(v=>esc(v.word)+' ('+esc(v.th)+')').join(' · ')}</p>`:''}
+ ${r.next_tip_th?`<div class="notice small" style="margin-top:10px">💡 ${esc(r.next_tip_th)}</div>`:''}`;
+}
+function storyHistHTML(){
+ const L=(S.stories||[]).slice().reverse();
+ if(ctx.sthv){const s=(S.stories||[]).find(x=>x.id===ctx.sthv);if(s)return `<div class="qhead"><button class="btn ghost" data-act="sthback">← รายการเรื่อง</button><span class="small muted">${esc(fmtT(s.t))}</span></div><div class="card"><span class="chip lv${esc(s.task.level)}">${esc(s.task.level)}</span><p style="font-weight:700">${esc(s.task.text)}</p></div><div class="ai" style="margin-top:14px">${storyResult(s.r,s.text)}</div>`}
+ return `<div class="qhead"><button class="btn ghost" data-act="sthclose">← กลับไปเขียน</button></div><h1>เรื่องที่เคยเขียน</h1>
+ <div class="list" style="margin-top:14px">${L.map(s=>`<div class="li"><div class="grow"><b>${esc(s.task.text.slice(0,70))}</b><div class="small muted">${esc(fmtT(s.t))} · ${s.words} คำ · ผิด ${(s.r.errors||[]).length} จุด</div></div><span class="chip">${esc(s.r.cefr||'-')}</span><b style="font:700 22px Fredoka">${esc(s.r.score??'')}</b><button class="btn ghost" data-act="sthview" data-id="${esc(s.id)}" style="min-height:40px;padding:6px 12px">ดู</button></div>`).join('')||'<p class="muted">ยังไม่มีเรื่องที่ตรวจไว้</p>'}</div>`;
+}
+
 function wResult(r){
  return `<h3>ผลการตรวจ</h3><div class="row" style="gap:16px;margin:8px 0"><div class="score">${esc(r.score)}</div><div><span class="chip" style="background:var(--card)">ระดับ ${esc(r.cefr)}</span><div class="small" style="margin-top:6px">${esc(r.summary_th)}</div></div></div>
  ${(r.strengths_th||[]).length?`<p class="small"><b>จุดเด่น:</b> ${r.strengths_th.map(esc).join(' · ')}</p>`:''}
@@ -872,6 +928,7 @@ function render(){
 function after(name){
  queuePics();
  if(name==='dict'){const q=$('#q');q.addEventListener('input',()=>dictSearch(q.value));dictSearch('');q.focus()}
+ if(name==='story'&&!ctx.sth){const t=$('#sttext'),c=()=>{$('#stcount').textContent=norm(t.value).length+' คำ';store.set(pk('stdraft'),t.value)};t.addEventListener('input',c);c();if(ctx.stres)$('#stout').innerHTML=storyResult(ctx.stres.r,ctx.stres.text)}
  if(name==='writing'){const t=$('#wtext'),c=()=>{$('#wcount').textContent=norm(t.value).length+' คำ';store.set(pk('wdraft'),t.value)};t.addEventListener('input',c);c();$('#wsel').addEventListener('change',e=>{ctx.wp=+e.target.value;$('#wtask').textContent=WPROMPTS[ctx.wp][1]})}
  if(name==='speaking'){const s=$('#ssel');if(s)s.addEventListener('change',e=>{ctx.sq=+e.target.value;render()})}
  if(name==='test')testAfter();
@@ -1004,6 +1061,32 @@ Score on a 0-599 scale where 0-99 = Pre-A1, 100-199 = A1, 200-299 = A2, 300-399 
  if(a==='logout'){logout();return}
  if(a==='glogin'){gLogin();return}
  if(a==='pdel'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อยืนยันการลบ';return}const id=PID;store.set('profiles',profiles().filter(p=>p.id!==id));try{Object.keys(localStorage).filter(k=>k.startsWith('eb.p.'+id+'.')).forEach(k=>localStorage.removeItem(k))}catch(e){}PID=null;ME=null;store.set('active',null);S=DEF();ctx={};render();return}
+ if(a==='stpick'){const lv=$('#stlv').value;const c=pick(STARTERS.filter(s=>s[0]===lv),1)[0];ctx.st={level:lv,kind:c[1],text:c[2]};store.set(pk('stTask'),ctx.st);ctx.stres=null;render();return}
+ if(a==='stwords'){const lv=$('#stlv').value;const mine=Object.keys(S.srs).map(w=>BYW.get(w)).filter(v=>v&&v[3]!==undefined&&!/^[A-Z]/.test(v[0])&&v[0].length>3);const ws=pick(mine.length>=5?mine:LV[lv]||VOCAB,5).map(v=>v[0]);ctx.st={level:lv,kind:'ใช้คำศัพท์',text:'Write a short story that uses all of these words: '+ws.join(', '),words:ws,hint:'แต่งเรื่องอะไรก็ได้ แต่ต้องใช้คำทั้ง 5 คำนี้ AI จะเช็กด้วยว่าใช้ถูกความหมายไหม'};store.set(pk('stTask'),ctx.st);ctx.stres=null;render();return}
+ if(a==='stai'){if(!aiReady()){toast('ตั้งค่า AI ก่อน ที่หน้า “ตั้งค่า AI”');return}const lv=$('#stlv').value;b.disabled=true;b.innerHTML='<span class="spin"></span> กำลังคิดโจทย์…';
+  try{const r=await askJSON(`Create one fresh, imaginative creative-writing prompt for a Thai learner of English at CEFR ${lv}. Either an opening line to continue or a short story title with a twist. Avoid common clichés. Also give a short Thai hint on what to include. JSON: {"kind":"opening|title","text":"the prompt in English","hint_th":"..."}`,'quick');
+   ctx.st={level:lv,kind:r.kind==='title'?'หัวข้อ':'เปิดเรื่อง',text:String(r.text||''),hint:String(r.hint_th||'')};store.set(pk('stTask'),ctx.st);ctx.stres=null;render()}catch(err){toast(esc(aiErr(err)),4000);render()}return}
+ if(a==='stclear'){$('#sttext').value='';store.set(pk('stdraft'),'');ctx.stres=null;render();return}
+ if(a==='stcheck'){const txt=$('#sttext').value.trim(),out=$('#stout'),T=ctx.st;if(norm(txt).length<20){toast('เขียนอย่างน้อย 20 คำก่อนนะ');return}
+  out.innerHTML='<h3>คำแนะนำจาก AI</h3><p><span class="spin"></span> AI กำลังอ่านเรื่องของคุณทีละประโยค…</p>';
+  try{const r=await askJSON(`You are a kind, precise English writing tutor for a Thai learner (target level CEFR ${T.level}). The learner wrote a short story for this prompt: "${T.text}"${T.words?` and had to use these words: ${T.words.join(', ')}`:''}.
+Story: <<<${txt}>>>
+Find every real mistake (grammar, tense, spelling, vocabulary/wrong word, word order, punctuation, and unnatural phrasing). For each mistake give "original" = the EXACT substring copied from the story (short, 1-8 words, must appear verbatim), "corrected" = the fixed text to replace it with, "type" = one of grammar|tense|spelling|vocabulary|word_order|punctuation|style, and "explain_th" = a short friendly explanation in Thai of why it is wrong and the rule to remember. List them in the order they appear, maximum 15, most important first if more. Do not flag correct British/American variants.${T.words?' If a required word is missing or used with the wrong meaning, say so in summary_th.':''}
+JSON: {"score":0-100,"cefr":"A1|A2|B1|B2|C1","summary_th":"2-3 sentences in Thai about the story overall","strengths_th":["..."],"errors":[{"original":"...","corrected":"...","type":"grammar","explain_th":"..."}],"improved":"the whole story corrected and made a little more natural, keeping the learner's ideas and level","vocab_tips":[{"word":"...","th":"..."}],"next_tip_th":"one concrete thing to practise next, in Thai"}`);
+   r.errors=(r.errors||[]).filter(e=>e&&e.original&&e.corrected!==undefined&&txt.includes(String(e.original)));
+   ctx.stres={r,text:txt};out.innerHTML=storyResult(r,txt);
+   S.stories=(S.stories||[]).concat([{id:'s'+Date.now().toString(36),t:Date.now(),task:T,text:txt,words:norm(txt).length,r}]).slice(-30);bump(8)}
+  catch(err){out.innerHTML='<h3>คำแนะนำจาก AI</h3><p>'+esc(aiErr(err))+'</p>'}return}
+ if(a==='stjump'){const el=$('#sterr'+d.i);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}return}
+ if(a==='stfix'||a==='stfixall'){const R=ctx.stres;if(!R)return;const ta=$('#sttext');let t=ta.value;const list=a==='stfix'?[R.r.errors[+d.i]]:R.r.errors.slice();let n=0;
+  list.forEach(e=>{if(!e||e.done)return;const k=t.indexOf(e.original);if(k>=0){t=t.slice(0,k)+e.corrected+t.slice(k+e.original.length);e.done=1;n++}});
+  ta.value=t;store.set(pk('stdraft'),t);$('#stcount').textContent=norm(t).length+' คำ';
+  list.forEach(e=>{const i=R.r.errors.indexOf(e);const el=$('#sterr'+i);if(el&&e.done){el.style.opacity=.5;const bt=el.querySelector('[data-act=stfix]');if(bt){bt.textContent='แก้แล้ว ✓';bt.disabled=true}}});
+  toast(n?`แก้ในเรื่องแล้ว ${n} จุด กด “ให้ AI ตรวจ” อีกครั้งเพื่อเช็กซ้ำ`:'จุดนี้ถูกแก้ไปแล้ว');return}
+ if(a==='sthist'){ctx.sth=1;render();return}
+ if(a==='sthclose'){ctx.sth=0;ctx.sthv=null;render();return}
+ if(a==='sthview'){ctx.sthv=d.id;render();scrollTo(0,0);return}
+ if(a==='sthback'){ctx.sthv=null;render();return}
  if(a==='pcat'){ctx.pc=+d.i;render();return}
  if(a==='pquiz'){const cat=PHRASES[ctx.pc||0],all=PHRASES.flatMap(p=>p.items);ctx.pq={i:0,right:0,picked:null,qs:shuffle(cat.items).map(p=>({p,opts:shuffle([p,...pick(all.filter(x=>x!==p),3)])}))};render();return}
  if(a==='pans'){const z=ctx.pq;if(z.picked!==null)return;z.picked=+d.i;const q=z.qs[z.i];if(q.opts[z.picked]===q.p)z.right++;speak(q.p[0]);view.innerHTML=phraseQuizHTML();return}
