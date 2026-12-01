@@ -259,7 +259,7 @@ function legacyState(){if(store.get('legacyDone',false))return null;const s=stor
 function useState(s){S=Object.assign(DEF(),s||{});CFG=Object.assign({provider:'builtin',key:'',model:'',base:''},store.get(pk('ai'),{}))}
 function loginLocal(id){const p=profiles().find(x=>x.id===id);if(!p)return;PID=id;ME={name:p.name,cloud:false,c:p.c};store.set('active',id);
  let s=store.get(pk('state'),null);if(!s){s=legacyState();if(s){store.set('legacyDone',true)}}useState(s);save()}
-function logout(){if(ME&&ME.kind==='google'){gLogout();return}if(!PID||ME.cloud)return;save();PID=null;ME=null;store.set('active',null);S=DEF();ctx={};history.replaceState(null,'','#home');render()}
+function logout(){if(ME&&ME.kind==='google'){gLogout();return}if(!PID||ME.cloud)return;save();PID=null;ME=null;store.set('active',null);S=DEF();CFG={provider:'builtin',key:'',model:'',base:''};ctx={};history.replaceState(null,'','#home');render()}
 let cT=null,cBusy=false,cDirty=false;
 function cloudSave(){cDirty=true;clearTimeout(cT);cT=setTimeout(cloudFlush,2000)}
 async function cloudFlush(){if(!CLOUD||cBusy||!cDirty)return;cBusy=true;cDirty=false;try{await CLOUD.ref.set({state:JSON.stringify(S),updated:Date.now()});whoStatus('ok')}catch(e){cDirty=true;whoStatus('err')}cBusy=false;if(cDirty){clearTimeout(cT);cT=setTimeout(cloudFlush,8000)}}
@@ -313,17 +313,21 @@ async function fbInit(){
  const app=A.initializeApp(window.FIREBASE_CONFIG);const auth=U.getAuth(app);const db=F.getFirestore(app);
  FB={U,F,auth,db};try{await U.getRedirectResult(auth)}catch(e){fbErr=e}
  return new Promise(res=>{let first=true;U.onAuthStateChanged(auth,async u=>{
-  if(u){try{await fbLoad(u)}catch(e){fbErr=e;PID=null;ME=null}}else{PID=null;ME=null;CLOUD=null;S=DEF()}
+  if(u){try{await fbLoad(u)}catch(e){fbErr=e;PID=null;ME=null}}else{PID=null;ME=null;CLOUD=null;S=DEF();CFG={provider:'builtin',key:'',model:'',base:''}}
   if(first){first=false;res()}else{ctx={};render()}})})
 }
 let fbErr=null;
 async function fbLoad(u){
  const ref=FB.F.doc(FB.db,'users',u.uid);const snap=await FB.F.getDoc(ref);
- CLOUD={ref:{set:v=>FB.F.setDoc(ref,v)}};PID='g'+u.uid.slice(0,40);ME={name:u.displayName||u.email||'ผู้ใช้ Google',email:u.email||'',cloud:true,kind:'google',c:'#3a8ee8'};
+ CLOUD={ref:{set:v=>FB.F.setDoc(ref,v,{merge:true})}};PID='g'+u.uid.slice(0,40);ME={name:u.displayName||u.email||'ผู้ใช้ Google',email:u.email||'',cloud:true,kind:'google',c:'#3a8ee8'};
  let s=null;try{s=snap.exists()&&snap.data().state?JSON.parse(snap.data().state):null}catch(e){}
- if(!s){s=store.get(pk('state'),null)||legacyState();useState(s);if(s){store.set('legacyDone',true);cloudSave()}return}
- useState(s);store.set(pk('state'),S);
+ const cloudAI=snap.exists()&&snap.data().ai&&typeof snap.data().ai==='object'?snap.data().ai:null;
+ if(!s){s=store.get(pk('state'),null)||legacyState();useState(s);if(s){store.set('legacyDone',true);cloudSave()}}
+ else{useState(s);store.set(pk('state'),S)}
+ if(cloudAI){CFG=Object.assign({provider:'builtin',key:'',model:'',base:''},cloudAI);store.set(pk('ai'),CFG)}
+ else if(CFG.key||CFG.provider!=='builtin'){saveAIcloud()}
 }
+function saveAIcloud(){if(!CLOUD||!ME||ME.kind!=='google')return Promise.resolve(false);const c={provider:CFG.provider,key:CFG.key||'',model:CFG.model||'',base:CFG.base||'',pics:!!CFG.pics};return CLOUD.ref.set({ai:c}).then(()=>true,()=>false)}
 async function gLogin(){fbErr=null;const p=new FB.U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
  try{await FB.U.signInWithPopup(FB.auth,p)}catch(e){if(e&&/popup-blocked|operation-not-supported|cancelled-popup/.test(e.code||'')){await FB.U.signInWithRedirect(FB.auth,p)}else if(!/popup-closed/.test(e.code||'')){fbErr=e;render()}}}
 async function gLogout(){try{if(cDirty){clearTimeout(cT);await cloudFlush()}}catch(e){}await FB.U.signOut(FB.auth)}
@@ -892,7 +896,7 @@ V.settings=()=>{const c=CFG;return `<h1>ตั้งค่า AI</h1><p class="m
   <label class="small muted" for="cmodel" style="display:block;margin-top:10px">ชื่อโมเดล</label><input type="text" id="cmodel" value="${esc(c.model)}" placeholder="${esc(PROV[c.provider].m||'เช่น llama-3.3-70b-versatile')}">
   ${c.provider==='custom'?`<label class="small muted" for="cbase" style="display:block;margin-top:10px">Base URL (OpenAI-compatible)</label><input type="text" id="cbase" value="${esc(c.base)}" placeholder="https://api.groq.com/openai/v1 หรือ http://localhost:11434/v1">`:''}
   <label class="row" style="margin-top:12px;gap:8px;cursor:pointer"><input type="checkbox" id="cpics" ${c.pics?'checked':''} style="width:20px;height:20px"><span>ให้ AI วาดภาพคำศัพท์ที่ไม่มีอีโมจิ <span class="small muted">(ใช้โควตา AI เพิ่ม ปิดไว้ถ้าใช้คีย์ฟรี)</span></span></label>
-  <p class="small muted" style="margin-top:10px">คีย์จะเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น และส่งตรงไปยังผู้ให้บริการที่เลือก อย่าใส่คีย์บนคอมสาธารณะ และควรตั้งวงเงินการใช้งานไว้ที่หน้าเว็บผู้ให้บริการ ถ้าโมเดลเริ่มต้นใช้ไม่ได้ ให้ใส่ชื่อโมเดลที่บัญชีคุณใช้ได้</p>`}
+  <p class="small muted" style="margin-top:10px">${ME&&ME.kind==='google'?'คีย์จะจำไว้ในบัญชี Google ของคุณ (เก็บใน Firebase ที่เฉพาะบัญชีคุณอ่านได้) เข้าจากเครื่องไหนก็ใช้คีย์นี้ต่อได้ และส่งตรงไปยังผู้ให้บริการที่เลือก':'คีย์จะเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น และส่งตรงไปยังผู้ให้บริการที่เลือก'} อย่าใส่คีย์บนคอมสาธารณะ และควรตั้งวงเงินการใช้งานไว้ที่หน้าเว็บผู้ให้บริการ ถ้าโมเดลเริ่มต้นใช้ไม่ได้ ให้ใส่ชื่อโมเดลที่บัญชีคุณใช้ได้</p>`}
   <div class="row" style="margin-top:12px"><button class="btn" data-act="cfgsave">บันทึก</button><button class="btn ghost" data-act="cfgtest">ทดสอบการเชื่อมต่อ</button></div><div id="cfgout" class="small" style="margin-top:8px"></div></div></div>
  ${ME&&!ME.cloud?`<div class="card" style="margin-top:16px"><h3>โปรไฟล์: ${esc(ME.name)}</h3><p class="small muted">ลบโปรไฟล์นี้และความคืบหน้าทั้งหมดออกจากเครื่องนี้ (กู้คืนไม่ได้ ยกเว้นคุณคัดลอกข้อมูลสำรองไว้)</p><button class="btn berry" data-act="pdel">ลบโปรไฟล์นี้</button></div>`:''}
  <div class="card" style="margin-top:16px"><h3>สำรอง / ย้ายความคืบหน้า</h3><p class="small muted">ความคืบหน้าเก็บในเบราว์เซอร์เครื่องนี้ คัดลอกข้อมูลไปวางในอีกเครื่องเพื่อย้ายได้</p>
@@ -1051,8 +1055,8 @@ Score on a 0-599 scale where 0-99 = Pre-A1, 100-199 = A1, 200-299 = A2, 300-399 
    clearInterval(TICK);ctx.test={kind:'result',which:'speaking',att:id};view.innerHTML=testHTML();scrollTo(0,0)}catch(err){st.textContent=aiErr(err)}return}
  if(a==='prov'){CFG.provider=b.value;render();return}
  if(a==='keyshow'){const k=$('#ckey');k.type=k.type==='password'?'text':'password';return}
- if(a==='cfgsave'||a==='cfgtest'){if($('#ckey'))CFG.key=$('#ckey').value.trim();if($('#cmodel'))CFG.model=$('#cmodel').value.trim();if($('#cbase'))CFG.base=$('#cbase').value.trim();if($('#cpics'))CFG.pics=$('#cpics').checked;store.set(pk('ai'),CFG);
-  const o=$('#cfgout');if(a==='cfgsave'){o.textContent='บันทึกแล้ว';queuePics();return}
+ if(a==='cfgsave'||a==='cfgtest'){if($('#ckey'))CFG.key=$('#ckey').value.trim();if($('#cmodel'))CFG.model=$('#cmodel').value.trim();if($('#cbase'))CFG.base=$('#cbase').value.trim();if($('#cpics'))CFG.pics=$('#cpics').checked;store.set(pk('ai'),CFG);const synced=saveAIcloud();
+  const o=$('#cfgout');if(a==='cfgsave'){o.textContent='บันทึกแล้ว';synced.then(ok=>{if(ok)o.textContent='บันทึกแล้ว และจำไว้ในบัญชี Google ของคุณ (เข้าจากเครื่องไหนก็ใช้คีย์นี้ได้)'});queuePics();return}
   if(SANDBOX&&CFG.provider!=='builtin'){o.textContent='ในหน้านี้ใช้ได้เฉพาะ Claude ในแอป (ดูหมายเหตุด้านบน)';return}
   o.innerHTML='<span class="spin"></span> กำลังทดสอบ…';try{const t=await ask('Reply with exactly: OK','quick');o.innerHTML='เชื่อมต่อสำเร็จ ✔ คำตอบ: '+esc(t.slice(0,40))}catch(err){o.textContent=aiErr(err)}return}
  if(a==='bkcopy'){const data=JSON.stringify({state:S});const tb=$('#bk');tb.value=data;tb.select();try{navigator.clipboard.writeText(data).then(()=>toast('คัดลอกแล้ว'),()=>toast('เลือกข้อความในช่องแล้วคัดลอกเองได้'))}catch(e){toast('เลือกข้อความในช่องแล้วคัดลอกเองได้')}return}
